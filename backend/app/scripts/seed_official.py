@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.security import hash_password
-from app.db import SessionLocal, create_tables
+from app.db import SessionLocal
 from app.models import User, UserRole
 
 
@@ -17,7 +17,6 @@ def main() -> None:
     args = parser.parse_args()
     if settings.app_env != "development" or os.getenv("ALLOW_DEV_SEED") != "true":
         raise SystemExit("Seeding is allowed only with APP_ENV=development and ALLOW_DEV_SEED=true.")
-    create_tables()
     with SessionLocal() as database:
         email = args.email.strip().lower()
         if database.scalar(select(User).where(User.email == email)):

@@ -1,57 +1,218 @@
-import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { apiFetchJson } from "./api";
+import { Footer } from "./components/Footer";
+import { Navbar } from "./components/Navbar";
+import {
+  CitizenDashboardPage,
+  CitizenMapPage,
+  DocumentsPage,
+  DraftPropertiesPage,
+  MarketplacePage,
+  MyPropertiesPage,
+  NoticesPage,
+  TaxesPage,
+  TransfersPage,
+} from "./pages/CitizenPages";
+import {
+  AuditLogsPage,
+  GovernmentBlockchainPage,
+  GovernmentDashboardPage,
+  GovernmentMapPage,
+  GovernmentNoticesPage,
+  GovernmentTaxesPage,
+  GovernmentTransfersPage,
+  ReviewApplicationsPage,
+} from "./pages/GovernmentPages";
+import { AboutPage, AuthPage, ContactPage, HomePage } from "./pages/PublicPages";
+import { SettingsPage } from "./pages/SettingsPage";
+import { navigate, useRoute } from "./navigation";
+import { Link } from "./router";
+import type { AuthMode, Session } from "./types";
+import { VerificationPage } from "./Verification";
 
-type Role = "citizen" | "government";
-type Mode = "citizen-login" | "citizen-register" | "government-login";
-type User = { id: string; full_name: string; email: string; role: Role };
-type Session = { access_token: string; user: User };
-type Property = { id: string; title: string; property_type: string; address: string; area_sq_meters: number; description: string | null; application_status: "draft" | "submitted" | "approved" | "rejected"; decision_remark: string | null };
-type GovernmentApplication = { id: string; property_title: string; status: "submitted"; owner_name: string; owner_email: string; property_type: string; address: string; area_sq_meters: number; description: string | null; documents: string[] };
+const SESSION_STORAGE_KEY = "land-registry-session";
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
+function loadInitialSession(): Session | null {
+  try {
+    const saved = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    return saved ? (JSON.parse(saved) as Session) : null;
+  } catch {
+    return null;
+  }
+}
+
+function authModeFromSearch(search: string): AuthMode {
+  const mode = new URLSearchParams(search).get("mode");
+  if (mode === "government") return "government-login";
+  if (mode === "register") return "citizen-register";
+  return "citizen-login";
+}
+
+function ProtectedNotice({
+  title,
+  description,
+  ctaLabel,
+  ctaTo,
+}: {
+  title: string;
+  description: string;
+  ctaLabel: string;
+  ctaTo: string;
+}) {
+  return (
+    <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xs">
+        <h1 className="text-2xl font-extrabold text-slate-900">{title}</h1>
+        <p className="mt-2 text-sm text-slate-600">{description}</p>
+        <Link
+          to={ctaTo}
+          className="mt-6 inline-block rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white"
+        >
+          {ctaLabel}
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 function App() {
-  const [mode, setMode] = useState<Mode>("citizen-login");
-  const [session, setSession] = useState<Session | null>(() => { const saved = sessionStorage.getItem("land-registry-session"); return saved ? JSON.parse(saved) as Session : null; });
-  const [error, setError] = useState(""); const [loading, setLoading] = useState(false);
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); setLoading(true);
-    const form = new FormData(event.currentTarget); const register = mode === "citizen-register"; const role = mode === "government-login" ? "government" : "citizen";
-    const path = register ? "/auth/citizen/register" : `/auth/${role}/login`;
-    const body = register ? { full_name: form.get("fullName"), email: form.get("email"), password: form.get("password") } : { email: form.get("email"), password: form.get("password") };
-    try { const response = await fetch(`${apiBaseUrl}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); const data = await response.json() as Session & { detail?: string }; if (!response.ok) throw new Error(data.detail ?? "Unable to sign in."); sessionStorage.setItem("land-registry-session", JSON.stringify(data)); setSession(data); } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to sign in."); } finally { setLoading(false); }
+  const { pathname, search } = useRoute();
+  const [session, setSession] = useState<Session | null>(loadInitialSession);
+
+  function saveSession(next: Session) {
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
+    setSession(next);
   }
-  async function logout() { if (session) await fetch(`${apiBaseUrl}/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${session.access_token}` } }).catch(() => undefined); sessionStorage.removeItem("land-registry-session"); setSession(null); setMode("citizen-login"); }
-  if (session) return <Dashboard session={session} onLogout={logout} />;
-  const government = mode === "government-login"; const registration = mode === "citizen-register";
-  return <main className="min-h-screen bg-slate-950 px-4 py-8 sm:grid sm:place-items-center"><section className="grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl md:grid-cols-2"><div className="bg-emerald-800 p-8 text-white sm:p-12"><p className="text-sm font-bold uppercase tracking-[.2em] text-emerald-200">Land Registry</p><h1 className="mt-5 text-4xl font-bold">Secure land services, built for trust.</h1><p className="mt-5 text-emerald-100">Separate citizen and authorized-official portals protect each workflow.</p></div><div className="p-7 sm:p-12"><div className="mb-7 flex gap-2 text-sm font-semibold"><button className={!government ? "rounded-full bg-emerald-100 px-3 py-2 text-emerald-900" : "px-3 py-2"} onClick={() => setMode("citizen-login")}>Citizen</button><button className={government ? "rounded-full bg-emerald-100 px-3 py-2 text-emerald-900" : "px-3 py-2"} onClick={() => setMode("government-login")}>Government</button></div><h2 className="text-2xl font-bold">{registration ? "Create a citizen account" : government ? "Government official sign in" : "Citizen sign in"}</h2><form className="mt-7 space-y-4" onSubmit={signIn}>{registration && <TextInput label="Full name" name="fullName" />}<TextInput label="Email address" name="email" type="email" /><TextInput label="Password" name="password" type="password" minimum={registration ? 12 : undefined} />{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}<button disabled={loading} className="w-full rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-60">{loading ? "Please wait..." : registration ? "Create account" : "Sign in"}</button></form>{!government && <button className="mt-5 text-sm font-semibold text-emerald-800 underline" onClick={() => setMode(registration ? "citizen-login" : "citizen-register")}>{registration ? "Already have an account? Sign in" : "New citizen? Create an account"}</button>}</div></section></main>;
+
+  async function logout() {
+    if (session) {
+      await apiFetchJson("/auth/logout", session.access_token, { method: "POST" }).catch(
+        () => undefined,
+      );
+    }
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    setSession(null);
+    navigate("/");
+  }
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      setSession(null);
+      navigate("/login");
+    };
+    window.addEventListener("land-registry-unauthorized", onUnauthorized);
+    return () => window.removeEventListener("land-registry-unauthorized", onUnauthorized);
+  }, []);
+
+  const verifyMatch = pathname.match(/^\/verify\/([A-Za-z0-9_-]+)\/?$/);
+
+  function renderPage() {
+    if (verifyMatch) {
+      return <VerificationPage token={verifyMatch[1]} />;
+    }
+    if (pathname === "/" || pathname === "") {
+      return <HomePage session={session} />;
+    }
+    if (pathname === "/about") {
+      return <AboutPage />;
+    }
+    if (pathname === "/contact") {
+      return <ContactPage />;
+    }
+    if (pathname === "/marketplace") {
+      return <MarketplacePage session={session} />;
+    }
+    if (pathname === "/login") {
+      if (session) {
+        return session.user.role === "government" ? (
+          <GovernmentDashboardPage session={session} />
+        ) : (
+          <CitizenDashboardPage session={session} />
+        );
+      }
+      return (
+        <AuthPage
+          key={search}
+          initialMode={authModeFromSearch(search)}
+          onAuthenticated={saveSession}
+        />
+      );
+    }
+
+    if (!session) {
+      return (
+        <ProtectedNotice
+          title="Sign in required"
+          description="Please sign in with your citizen or government official account to access this workspace."
+          ctaLabel="Go to Sign In"
+          ctaTo={pathname.startsWith("/government") ? "/login?mode=government" : "/login"}
+        />
+      );
+    }
+
+    if (pathname === "/settings") {
+      return <SettingsPage session={session} onLogout={() => void logout()} />;
+    }
+
+    if (pathname.startsWith("/government")) {
+      if (session.user.role !== "government") {
+        return (
+          <ProtectedNotice
+            title="Government official access only"
+            description="This section is restricted to authorized government registry accounts."
+            ctaLabel="Return to Citizen Dashboard"
+            ctaTo="/dashboard"
+          />
+        );
+      }
+      if (pathname === "/government") return <GovernmentDashboardPage session={session} />;
+      if (pathname === "/government/review") return <ReviewApplicationsPage token={session.access_token} />;
+      if (pathname === "/government/blockchain") return <GovernmentBlockchainPage token={session.access_token} />;
+      if (pathname === "/government/map") return <GovernmentMapPage token={session.access_token} />;
+      if (pathname === "/government/transfers") return <GovernmentTransfersPage token={session.access_token} />;
+      if (pathname === "/government/taxes") return <GovernmentTaxesPage token={session.access_token} />;
+      if (pathname === "/government/notices") return <GovernmentNoticesPage token={session.access_token} />;
+      if (pathname === "/government/audit") return <AuditLogsPage token={session.access_token} />;
+    }
+
+    if (session.user.role !== "citizen") {
+      return (
+        <ProtectedNotice
+          title="Citizen workspace"
+          description="You are signed in as a government official. Switch to the Official Portal to review records."
+          ctaLabel="Open Official Dashboard"
+          ctaTo="/government"
+        />
+      );
+    }
+
+    if (pathname === "/dashboard") return <CitizenDashboardPage session={session} />;
+    if (pathname === "/draft-properties") return <DraftPropertiesPage token={session.access_token} />;
+    if (pathname === "/properties") return <MyPropertiesPage token={session.access_token} />;
+    if (pathname === "/documents") return <DocumentsPage token={session.access_token} />;
+    if (pathname === "/map") return <CitizenMapPage token={session.access_token} />;
+    if (pathname === "/transfers") return <TransfersPage token={session.access_token} />;
+    if (pathname === "/taxes") return <TaxesPage token={session.access_token} />;
+    if (pathname === "/notices") return <NoticesPage token={session.access_token} />;
+
+    return (
+      <ProtectedNotice
+        title="Page not found"
+        description="The requested registry page does not exist."
+        ctaLabel="Back to Home"
+        ctaTo="/"
+      />
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <Navbar pathname={pathname} session={session} onLogout={() => void logout()} />
+      <main className="flex-1">{renderPage()}</main>
+      <Footer />
+    </div>
+  );
 }
-
-function Dashboard({ session, onLogout }: { session: Session; onLogout: () => void }) { const government = session.user.role === "government"; return <main className="min-h-screen bg-slate-100"><header className="flex flex-wrap items-center justify-between gap-4 bg-emerald-900 px-5 py-4 text-white sm:px-10"><div><p className="text-xs font-bold uppercase tracking-widest text-emerald-200">{government ? "Government portal" : "Citizen portal"}</p><h1 className="text-xl font-bold">Welcome, {session.user.full_name}</h1></div><button onClick={onLogout} className="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-bold">Log out</button></header><section className="mx-auto max-w-6xl p-5 sm:p-10">{government ? <GovernmentReview token={session.access_token} /> : <CitizenProperties token={session.access_token} />}</section></main>; }
-
-function GovernmentReview({ token }: { token: string }) {
-  const [applications, setApplications] = useState<GovernmentApplication[]>([]); const [remarks, setRemarks] = useState<Record<string, string>>({}); const [message, setMessage] = useState("");
-  const load = useCallback(async () => { const response = await fetch(`${apiBaseUrl}/government/applications`, { headers: { Authorization: `Bearer ${token}` } }); if (response.ok) setApplications(await response.json() as GovernmentApplication[]); }, [token]);
-  // State changes only after the asynchronous request resolves.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void load(); }, [load]);
-  async function decide(application: GovernmentApplication, decision: "approved" | "rejected") { const remark = remarks[application.id]?.trim() ?? ""; if (remark.length < 3) { setMessage("Enter a review remark of at least 3 characters."); return; } const response = await fetch(`${apiBaseUrl}/government/applications/${application.id}/decision`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ decision, remark }) }); const data = await response.json() as { detail?: string }; if (!response.ok) { setMessage(data.detail ?? "Unable to record decision."); return; } setApplications((current) => current.filter((item) => item.id !== application.id)); setMessage(`${application.property_title} was ${decision}.`); }
-  return <><h2 className="text-3xl font-bold text-slate-900">Registration review queue</h2><p className="mt-2 text-slate-600">Review submitted property details and record one final decision.</p>{message && <p className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}<div className="mt-8 space-y-5">{applications.length === 0 && <p className="rounded-xl bg-white p-6 text-slate-600 shadow-sm">There are no submitted applications to review.</p>}{applications.map((application) => <article key={application.id} className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200"><h3 className="text-xl font-bold">{application.property_title}</h3><p className="mt-1 text-sm text-slate-600">Owner: {application.owner_name} · {application.owner_email}</p><dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2"><div><dt className="font-semibold">Type</dt><dd>{application.property_type}</dd></div><div><dt className="font-semibold">Area</dt><dd>{application.area_sq_meters} m²</dd></div><div className="sm:col-span-2"><dt className="font-semibold">Address</dt><dd>{application.address}</dd></div></dl><div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm"><p className="font-semibold">Documents</p><p className="mt-1 text-slate-600">{application.documents.length === 0 ? "No document metadata is available yet; uploads are a later phase." : `${application.documents.length} document(s) attached.`}</p></div><label className="mt-5 block text-sm font-semibold">Decision remark<textarea value={remarks[application.id] ?? ""} onChange={(event) => setRemarks((current) => ({ ...current, [application.id]: event.target.value }))} minLength={3} className="mt-1.5 min-h-24 w-full rounded-xl border border-slate-300 p-3" /></label><div className="mt-4 flex gap-3"><button onClick={() => void decide(application, "approved")} className="rounded-xl bg-emerald-700 px-4 py-2.5 font-bold text-white">Approve</button><button onClick={() => void decide(application, "rejected")} className="rounded-xl bg-red-700 px-4 py-2.5 font-bold text-white">Reject</button></div></article>)}</div></>;
-}
-
-function CitizenProperties({ token }: { token: string }) {
-  const [properties, setProperties] = useState<Property[]>([]); const [editing, setEditing] = useState<Property | null>(null); const [showForm, setShowForm] = useState(false); const [message, setMessage] = useState(""); const headers = { Authorization: `Bearer ${token}` };
-  const load = useCallback(async () => { const response = await fetch(`${apiBaseUrl}/properties`, { headers: { Authorization: `Bearer ${token}` } }); if (response.ok) setProperties(await response.json() as Property[]); }, [token]);
-  // State changes only after the asynchronous request resolves.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void load(); const interval = window.setInterval(() => void load(), 15_000); return () => window.clearInterval(interval); }, [load]);
-  async function save(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = new FormData(event.currentTarget); const body = { title: form.get("title"), property_type: form.get("propertyType"), address: form.get("address"), area_sq_meters: Number(form.get("area")), description: form.get("description") || null }; const path = editing ? `/properties/${editing.id}` : "/properties"; const response = await fetch(`${apiBaseUrl}${path}`, { method: editing ? "PUT" : "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) }); const data = await response.json() as Property & { detail?: string }; if (!response.ok) { setMessage(data.detail ?? "Unable to save property."); return; } setProperties((current) => editing ? current.map((item) => item.id === data.id ? data : item) : [data, ...current]); setEditing(null); setShowForm(false); setMessage("Property saved as a draft."); }
-  async function submitRegistration(property: Property) { const response = await fetch(`${apiBaseUrl}/properties/${property.id}/registration`, { method: "POST", headers }); const data = await response.json() as { detail?: string }; if (!response.ok) { setMessage(data.detail ?? "Unable to submit application."); return; } await load(); setMessage(`${property.title} was submitted for registration.`); }
-  return <><div className="flex flex-wrap items-end justify-between gap-4"><div><h2 className="text-3xl font-bold text-slate-900">My properties</h2><p className="mt-2 text-slate-600">Add, update, and track your registration applications.</p></div><button className="rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white" onClick={() => { setEditing(null); setShowForm(true); }}>Add property</button></div>{message && <p className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}{showForm && <PropertyForm property={editing} onCancel={() => { setShowForm(false); setEditing(null); }} onSubmit={save} />}<div className="mt-8 grid gap-5 md:grid-cols-2">{properties.length === 0 && <p className="rounded-xl bg-white p-6 text-slate-600 shadow-sm">No properties yet.</p>}{properties.map((property) => <article key={property.id} className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200"><div className="flex justify-between gap-3"><h3 className="font-bold">{property.title}</h3><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold">{property.application_status}</span></div><p className="mt-2 text-sm text-slate-600">{property.property_type} · {property.area_sq_meters} m²</p><p className="mt-1 text-sm text-slate-600">{property.address}</p>{property.decision_remark && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm"><b>Official remark:</b> {property.decision_remark}</p>}<div className="mt-5 flex gap-3">{property.application_status === "draft" && <><button className="font-semibold text-emerald-800 underline" onClick={() => { setEditing(property); setShowForm(true); }}>Edit</button><button className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white" onClick={() => void submitRegistration(property)}>Submit registration</button></>}</div></article>)}</div></>;
-}
-
-function PropertyForm({ property, onCancel, onSubmit }: { property: Property | null; onCancel: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) { return <form onSubmit={onSubmit} className="mt-8 grid gap-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 md:grid-cols-2"><h3 className="md:col-span-2 text-xl font-bold">{property ? "Edit draft property" : "Add a property"}</h3><TextInput label="Property title" name="title" value={property?.title} /><TextInput label="Property type" name="propertyType" value={property?.property_type} /><TextInput label="Address" name="address" value={property?.address} /><TextInput label="Area (m²)" name="area" type="number" value={property?.area_sq_meters} /><label className="md:col-span-2 text-sm font-semibold">Description<textarea name="description" defaultValue={property?.description ?? ""} className="mt-1.5 min-h-24 w-full rounded-xl border border-slate-300 p-3" /></label><div className="flex gap-3 md:col-span-2"><button className="rounded-xl bg-emerald-700 px-4 py-2.5 font-bold text-white">Save draft</button><button type="button" onClick={onCancel} className="rounded-xl border border-slate-300 px-4 py-2.5 font-bold">Cancel</button></div></form>; }
-
-function TextInput({ label, name, type = "text", value, minimum }: { label: string; name: string; type?: string; value?: string | number; minimum?: number }) { return <label className="block text-sm font-semibold">{label}<input required name={name} type={type} minLength={minimum} min={type === "number" ? "0.01" : undefined} step={type === "number" ? "0.01" : undefined} defaultValue={value} className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5" /></label>; }
 
 export default App;

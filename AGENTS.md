@@ -76,3 +76,94 @@ to authorized officials.
 This initial phase provides only project scaffolding and health checks. Do not add
 authentication, property workflows, database models, IPFS, map features, QR codes,
 or smart-contract behavior until a later explicit phase.
+
+
+# Current Project Status and Development Handoff
+
+## Project
+Blockchain-Based Land Registration and Property
+Management System Using Smart Contracts, IPFS and GIS.
+
+## Project objective
+A web application with two portals:
+
+1. Citizen Portal
+2. Government Official Portal
+
+Citizens manage properties, upload documents, apply
+for land registration, view GIS maps, generate QR codes,
+browse marketplace listings, view tax information
+and request ownership transfers.
+
+Government officials review applications, approve
+registrations, manage ownership transfers, maintain
+tax records, send notices and monitor blockchain records.
+
+## Technology stack
+
+Frontend:
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- React Leaflet
+
+Backend:
+- Python
+- FastAPI
+- SQLAlchemy
+- PostgreSQL
+- PostGIS
+- JWT authentication
+
+Blockchain:
+- Solidity
+- Hardhat
+- Web3.py
+
+Storage:
+- IPFS
+- AES-256-GCM document encryption
+
+## Development history
+
+The project was initially developed using OpenAI Codex
+and continued using GitHub Copilot.
+
+The intended completed phases are:
+
+Phase 1: Authentication and dashboards.
+Phase 2: Property management and registration.
+Phase 3: Government application approval and rejection.
+Phase 4: IPFS document management.
+Phase 5: Blockchain integration.
+Phase 6: GIS and QR verification.
+Phase 7: Marketplace, taxes and notices.
+
+IMPORTANT:
+These phases were intended to be completed before
+switching to Antigravity. Inspect the actual code and
+tests to verify their implementation. Do not assume
+that every feature is complete.
+
+## Next development phase
+
+Phase 8: Complete system testing, bug fixing,
+integration verification and documentation.
+
+## Development rules
+
+- Read the existing code before making modifications.
+- Do not recreate already implemented modules.
+- Preserve working functionality.
+- Do not overwrite existing files unnecessarily.
+- Use the existing architecture.
+- Do not introduce unnecessary technologies.
+- Do not use fake IPFS or blockchain responses.
+- Do not invent test results.
+- Run tests after making changes.
+- Report all modified files and actual test results.
+- Explain important changes clearly.
+
+The application should remain suitable for a college
+major-project demonstration and academic publication.

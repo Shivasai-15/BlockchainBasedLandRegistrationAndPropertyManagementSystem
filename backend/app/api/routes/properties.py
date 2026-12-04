@@ -3,13 +3,21 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.dependencies import require_role
 from app.db import get_db
-from app.models import ApplicationStatus, Property, RegistrationApplication, User, UserRole
+from app.models import (
+    ApplicationStatus,
+    BlockchainTransactionType,
+    Property,
+    RegistrationApplication,
+    User,
+    UserRole,
+)
 from app.schemas import (
     PropertyCreate,
+    PropertyDocumentResponse,
     PropertyResponse,
     PropertyUpdate,
     RegistrationApplicationResponse,
@@ -22,6 +30,14 @@ applications_router = APIRouter(prefix="/registration-applications", tags=["regi
 def property_response(property_record: Property) -> PropertyResponse:
     if property_record.application is None:
         raise RuntimeError("Property is missing its registration application")
+    registration_transactions = [
+        transaction
+        for transaction in property_record.blockchain_transactions
+        if transaction.transaction_type == BlockchainTransactionType.REGISTRATION
+    ]
+    latest_registration = max(
+        registration_transactions, key=lambda transaction: transaction.created_at, default=None
+    )
     return PropertyResponse(
         id=property_record.id,
         title=property_record.title,
@@ -33,13 +49,36 @@ def property_response(property_record: Property) -> PropertyResponse:
         decision_remark=property_record.application.decision_remark,
         created_at=property_record.created_at,
         updated_at=property_record.updated_at,
+        blockchain_status=latest_registration.status if latest_registration is not None else None,
+        blockchain_transaction_hash=(
+            latest_registration.transaction_hash if latest_registration is not None else None
+        ),
+        verification_token=property_record.verification_token,
+        documents=[
+            PropertyDocumentResponse(
+                id=document.id,
+                property_id=document.property_id,
+                document_type=document.document_type,
+                original_filename=document.original_filename,
+                mime_type=document.mime_type,
+                size_bytes=document.size_bytes,
+                ipfs_cid=document.ipfs_cid,
+                encrypted_document_hash=document.encrypted_document_hash,
+                uploaded_at=document.uploaded_at,
+            )
+            for document in property_record.documents
+        ],
     )
 
 
 def owned_property_or_404(property_id: UUID, citizen: User, database: Session) -> Property:
     property_record = database.scalar(
         select(Property)
-        .options(joinedload(Property.application))
+        .options(
+            joinedload(Property.application),
+            selectinload(Property.documents),
+            selectinload(Property.blockchain_transactions),
+        )
         .where(Property.id == property_id, Property.owner_id == citizen.id)
     )
     if property_record is None:
@@ -68,7 +107,11 @@ def list_my_properties(
 ) -> list[PropertyResponse]:
     properties = database.scalars(
         select(Property)
-        .options(joinedload(Property.application))
+        .options(
+            joinedload(Property.application),
+            selectinload(Property.documents),
+            selectinload(Property.blockchain_transactions),
+        )
         .where(Property.owner_id == citizen.id)
         .order_by(Property.created_at.desc())
     ).unique().all()

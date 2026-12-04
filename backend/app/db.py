@@ -19,7 +19,3 @@ def get_db() -> Generator[Session, None, None]:
         yield database
     finally:
         database.close()
-
-
-def create_tables() -> None:
-    Base.metadata.create_all(bind=engine)

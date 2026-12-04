@@ -19,6 +19,7 @@ from app.schemas import (
     ApplicationDecision,
     AuditLogResponse,
     GovernmentApplicationResponse,
+    PropertyDocumentResponse,
 )
 
 router = APIRouter(prefix="/government", tags=["government review"])
@@ -42,14 +43,31 @@ def application_response(application: RegistrationApplication) -> GovernmentAppl
         address=property_record.address,
         area_sq_meters=float(property_record.area_sq_meters),
         description=property_record.description,
-        documents=[],
+        documents=[
+            PropertyDocumentResponse(
+                id=document.id,
+                property_id=document.property_id,
+                document_type=document.document_type,
+                original_filename=document.original_filename,
+                mime_type=document.mime_type,
+                size_bytes=document.size_bytes,
+                ipfs_cid=document.ipfs_cid,
+                encrypted_document_hash=document.encrypted_document_hash,
+                uploaded_at=document.uploaded_at,
+            )
+            for document in property_record.documents
+            if application.status != ApplicationStatus.DRAFT
+        ],
     )
 
 
 def application_or_404(application_id: UUID, database: Session) -> RegistrationApplication:
     application = database.scalar(
         select(RegistrationApplication)
-        .options(joinedload(RegistrationApplication.property).joinedload(Property.owner))
+        .options(
+            joinedload(RegistrationApplication.property).joinedload(Property.owner),
+            joinedload(RegistrationApplication.property).selectinload(Property.documents),
+        )
         .where(RegistrationApplication.id == application_id)
     )
     if application is None:
@@ -66,7 +84,10 @@ def list_applications(
     del official
     applications = database.scalars(
         select(RegistrationApplication)
-        .options(joinedload(RegistrationApplication.property).joinedload(Property.owner))
+        .options(
+            joinedload(RegistrationApplication.property).joinedload(Property.owner),
+            joinedload(RegistrationApplication.property).selectinload(Property.documents),
+        )
         .where(RegistrationApplication.status == status_filter)
         .order_by(RegistrationApplication.submitted_at.asc())
     ).unique().all()

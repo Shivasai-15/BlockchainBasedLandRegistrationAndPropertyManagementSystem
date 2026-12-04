@@ -24,10 +24,10 @@ FastAPI modules: auth | properties | registrations | transfers | marketplace
 
 - **Frontend:** Citizen and official route sections, forms, API presentation, and
   interactive map rendering. It never handles private signing keys.
-- **FastAPI:** Validates requests and permissions, hashes/encrypts documents before
-  IPFS upload, persists the CID/hash, submits Web3.py operations, waits for actual
-  receipts, and writes audit events.
-- **PostgreSQL/PostGIS:** Main system of record. It will store users, roles,
+- **FastAPI:** Validates requests and permissions, AES-256-GCM encrypts documents
+  before Kubo upload, persists document metadata/CID/encrypted hash, submits Web3.py
+  operations, waits for actual receipts, and writes audit events.
+- **PostgreSQL/PostGIS:** Main system of record. It stores users, roles,
   property metadata, applications, document metadata, transactions, transfers,
   listings, taxes, notices, audit events, and geographic boundaries.
 - **IPFS:** Stores encrypted document bytes. The CID alone is not authorization.
@@ -40,17 +40,26 @@ FastAPI modules: auth | properties | registrations | transfers | marketplace
 Application status changes are enforced server-side. The only permitted blockchain
 path is `approved -> transaction submitted -> receipt confirmed -> blockchain
 registered`. A failed, reverted, or absent receipt remains unregistered and is
-visible for review. The GIS module will reject intersecting proposed boundaries
-using PostGIS before an application can advance.
+visible for review. When a citizen saves a parcel boundary, the GIS module validates
+it in PostGIS and rejects positive-area overlaps. It transforms candidate
+intersections to the local UTM zone for square-meter calculations; shared edges
+have zero overlap area and are allowed. Citizen map queries are owner-scoped, while
+officials can view the inventory.
 
-QR codes point to a public verification endpoint. That endpoint returns only an
-opaque property reference and safe verification status; it must never reveal owner
-contact details, raw documents, IPFS CIDs, or authentication-protected records.
+Each property receives a random verification token used to generate a QR link. Its
+public endpoint returns basic property details, registration status, and applicable
+blockchain registration information. It never reveals owner identity, address,
+private documents, document hashes, or IPFS CIDs.
 
 ## Initial setup status
 
 The current implementation includes identity/access control, citizen property
-management, and government application review. Property records and application
-decisions are stored in PostgreSQL; official decisions create immutable audit-log
-entries. Document upload, GIS boundaries, and blockchain registration are
-intentionally not implemented yet.
+management, government application review, encrypted IPFS documents, local Hardhat
+blockchain integration, PostGIS boundaries, React Leaflet maps, and public QR
+verification. Only government officials can initiate a contract registration, and
+the API accepts only approved applications with documents.
+PostgreSQL records transaction attempts and confirms registration/ownership changes
+only after successful mined receipts. Pending signed transactions retain their
+transaction hash for safe reconciliation; the signed payload is removed after a
+confirmed or reverted receipt. Contract state contains only domain-separated
+opaque property/owner references and a manifest hash of encrypted document hashes.

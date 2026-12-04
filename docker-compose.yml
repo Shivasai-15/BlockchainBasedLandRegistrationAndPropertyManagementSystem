@@ -17,5 +17,18 @@ services:
       timeout: 5s
       retries: 5
 
+  ipfs:
+    image: ipfs/kubo:latest
+    container_name: land-registry-ipfs
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5001:5001"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ipfs_staging:/export
+      - ipfs_data:/data/ipfs
+
 volumes:
   postgres_data:
+  ipfs_staging:
+  ipfs_data:

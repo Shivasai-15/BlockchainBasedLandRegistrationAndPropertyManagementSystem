@@ -3,28 +3,34 @@
 Each phase ends with formatting, focused tests, and a documented result before the
 next begins.
 
-1. **Foundation (current):** repository guidance, React/Vite shell, FastAPI health
+1. **Foundation (complete):** repository guidance, React/Vite shell, FastAPI health
    API, Docker Compose PostGIS, and Hardhat workspace.
-2. **Backend core:** settings, database connection, Alembic migrations, base models,
-   API versioning, error handling, and test database strategy.
+2. **Backend core (complete):** settings, database connection, Alembic migrations
+   (`0001`–`0005`), ORM models, API versioning (`/api/v1`), Pydantic validation, and
+   SQLite/PostGIS test setup.
 3. **Identity and access (complete):** PostgreSQL-backed users, Argon2 password
    hashing, JWT access tokens with server-side logout revocation, role guards,
-   citizen/official portal sections, and a gated development-official seed command.
-4. **Property management (complete):** protected property CRUD for citizens,
-   PostgreSQL persistence, draft/submitted registration tracking, input validation,
-   ownership isolation, and responsive citizen forms. GIS boundaries, overlap checks,
-   and Leaflet map views remain a later GIS sub-phase.
-5. **Application review (complete) / documents next:** official pending-review queue,
-   approval/rejection remarks, role enforcement, citizen status updates, and audit
-   logs are complete. The encrypted upload pipeline, verified IPFS adapter, and
-   CID/hash persistence remain the next document sub-phase.
-6. **Blockchain:** `PropertyRegistry.sol`, Hardhat contract tests/deployment, Web3.py
-   adapter, receipt confirmation, transaction persistence, and public verification.
-7. **Transfers and marketplace:** ownership-transfer approval flow, listings, safe
-   browse/search views, and transaction history.
-8. **Taxes, notices, QR, and auditing:** official administration, citizen views,
-   privacy-safe QR pages, and full audit-history UI.
-9. **Hardening and delivery:** authorization review, validation/security tests,
-   accessibility, Docker deployment guidance, seed/demo data, and final documentation.
+   citizen/official portal routes, and a gated development-official seed command.
+4. **Property management, application review, and documents (complete):** protected
+   citizen property CRUD, draft/submitted tracking, official approval/rejection,
+   audit logs, and AES-256-GCM encrypted IPFS Kubo document upload/retrieval.
+5. **Blockchain integration (complete):** `PropertyRegistry.sol`, Hardhat contract
+   tests/deployment, Web3.py adapter, approval-gated official registration and
+   transfers, receipt confirmation, transaction persistence, and role-protected
+   verification/history.
+6. **GIS and QR verification (complete):** PostGIS polygon boundaries, citizen-owned
+   and government-inventory React Leaflet maps, validation and projected-UTM overlap
+   checks that permit shared edges, random per-property verification tokens, QR
+   generation, and a public page that omits identity and private document data.
+7. **Marketplace, transfers, taxes, notices, and multi-page UI (complete in code;
+   pending full live E2E verification):** citizen marketplace listings, purchase
+   interests, official-reviewed ownership transfers, annual property taxes, global
+   and targeted notices, plus multi-page frontend navigation (Navbar, Home, About,
+   Contact, Draft Property workspace, Citizen/Government portals, Audit Logs UI,
+   and User Settings).
+8. **System testing, bug fixing, and delivery (next / in progress):** live E2E
+   verification against PostgreSQL/PostGIS + IPFS Kubo + Hardhat node, resolving
+   minor workflow gaps (post-approval document updates, rejecting failed transfers,
+   tax/notice audit logging), frontend automated tests, and final documentation.
 
 No phase may simulate a successful IPFS upload or confirmed blockchain transaction.
