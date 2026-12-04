@@ -1,0 +1,26 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.db
+.pytest_cache/
+.venv/
+backend/.venv/
+
+# Node / Hardhat
+node_modules/
+dist/
+coverage/
+artifacts/
+cache/
+typechain-types/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
