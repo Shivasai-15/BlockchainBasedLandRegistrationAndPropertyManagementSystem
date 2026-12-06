@@ -1,8 +1,34 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetchJson } from "../api";
-import { ApplicationStatusBadge, BlockchainStatusBadge } from "../components/StatusBadge";
+import {
+  ArrowLeftRightIcon,
+  ArrowRightIcon,
+  BellIcon,
+  CoinsIcon,
+  HistoryIcon,
+  LandmarkIcon,
+  MapPinIcon,
+  RefreshIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+  UserCheckIcon,
+} from "../components/Icons";
+import {
+  ApplicationStatusBadge,
+  BlockchainStatusBadge,
+  TaxStatusBadge,
+  TransferStatusBadge,
+} from "../components/StatusBadge";
+import {
+  AlertBanner,
+  CopyValueButton,
+  EmptyState,
+  PageHeader,
+  StatCard,
+} from "../components/UI";
 import { DocumentList } from "../Documents";
+import { formatCurrencyAmount } from "../preferences";
 import { PropertyMap } from "../PropertyMap";
 import { Link } from "../router";
 import type {
@@ -30,7 +56,10 @@ export function GovernmentDashboardPage({ session }: { session: Session }) {
 
   useEffect(() => {
     void Promise.all([
-      apiFetchJson<GovernmentApplication[]>("/government/applications?status_filter=submitted", token),
+      apiFetchJson<GovernmentApplication[]>(
+        "/government/applications?status_filter=submitted",
+        token,
+      ),
       apiFetchJson<GovernmentApplication[]>("/government/blockchain/eligible-applications", token),
       apiFetchJson<TransferRequest[]>("/government/ownership-transfers", token),
       apiFetchJson<TaxRecord[]>("/government/taxes", token),
@@ -56,86 +85,144 @@ export function GovernmentDashboardPage({ session }: { session: Session }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-          Government Official Portal
-        </p>
-        <h1 className="mt-1 text-3xl font-extrabold text-slate-900">
-          Registry Operations — {session.user.full_name}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Review citizen applications, trigger on-chain registrations, adjudicate transfers, and audit registry actions.
-        </p>
-      </div>
-
-      {error && (
-        <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-          {error}
-        </p>
-      )}
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[
-          { label: "Pending Applications", value: submittedApps.length, sub: "Awaiting official review", to: "/government/review" },
-          { label: "Ready for Blockchain", value: eligibleChain.length, sub: "Approved with documents", to: "/government/blockchain" },
-          { label: "Transfer Requests", value: pendingTransfers, sub: `${transfers.length} total requests`, to: "/government/transfers" },
-          { label: "Tax Records", value: taxes.length, sub: "Annual property assessments", to: "/government/taxes" },
-          { label: "Published Notices", value: notices.length, sub: "Citizen & parcel notices", to: "/government/notices" },
-          { label: "Audit Trail Events", value: auditLogs.length, sub: "Immutable activity log", to: "/government/audit" },
-        ].map((card) => (
+      <PageHeader
+        eyebrow="Government Official Portal"
+        title={`Registry Operations — ${session.user.full_name}`}
+        description="Review citizen applications, trigger on-chain registrations, adjudicate transfers, and audit registry actions."
+        actions={
           <Link
-            key={card.label}
-            to={card.to}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-emerald-300 hover:shadow-md"
+            to="/government/review"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-900"
           >
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{card.label}</p>
-            <p className="mt-2 text-3xl font-extrabold text-slate-900">{card.value}</p>
-            <p className="mt-1 text-xs font-medium text-emerald-700">{card.sub} →</p>
+            <UserCheckIcon size={15} />
+            <span>Open Review Queue</span>
           </Link>
-        ))}
+        }
+      />
+
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 animate-fade-up">
+        <StatCard
+          label="Pending Applications"
+          value={submittedApps.length}
+          sub="Awaiting official review"
+          icon={<UserCheckIcon size={18} />}
+          to="/government/review"
+          tone={submittedApps.length > 0 ? "amber" : "emerald"}
+        />
+        <StatCard
+          label="Ready for Blockchain"
+          value={eligibleChain.length}
+          sub="Approved with documents"
+          icon={<ShieldCheckIcon size={18} />}
+          to="/government/blockchain"
+          tone="emerald"
+        />
+        <StatCard
+          label="Transfer Requests"
+          value={pendingTransfers}
+          sub={`${transfers.length} total requests`}
+          icon={<ArrowLeftRightIcon size={18} />}
+          to="/government/transfers"
+          tone={pendingTransfers > 0 ? "amber" : "slate"}
+        />
+        <StatCard
+          label="Tax Records"
+          value={taxes.length}
+          sub="Annual property assessments"
+          icon={<CoinsIcon size={18} />}
+          to="/government/taxes"
+          tone="teal"
+        />
+        <StatCard
+          label="Published Notices"
+          value={notices.length}
+          sub="Citizen & parcel notices"
+          icon={<BellIcon size={18} />}
+          to="/government/notices"
+          tone="slate"
+        />
+        <StatCard
+          label="Audit Trail Events"
+          value={auditLogs.length}
+          sub="Chronological activity log"
+          icon={<HistoryIcon size={18} />}
+          to="/government/audit"
+          tone="emerald"
+        />
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="flex items-center justify-between">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <h2 className="text-lg font-bold text-slate-900">Next Applications to Review</h2>
-            <Link to="/government/review" className="text-xs font-bold text-emerald-700 underline">
-              Open queue
+            <Link
+              to="/government/review"
+              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:underline"
+            >
+              <span>Open queue</span>
+              <ArrowRightIcon size={13} />
             </Link>
           </div>
           <div className="mt-4 space-y-3">
             {submittedApps.slice(0, 4).map((app) => (
-              <div key={app.id} className="rounded-xl bg-slate-50 p-4 text-sm">
-                <p className="font-bold text-slate-900">{app.property_title}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Owner: {app.owner_name} · {app.documents.length} document(s)
-                </p>
+              <div
+                key={app.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-slate-50/75 p-4 text-sm"
+              >
+                <div>
+                  <p className="font-bold text-slate-900">{app.property_title}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Owner: {app.owner_name} · {app.documents.length} document(s)
+                  </p>
+                </div>
+                <ApplicationStatusBadge status={app.status} />
               </div>
             ))}
             {submittedApps.length === 0 && (
-              <p className="text-sm text-slate-500">No submitted applications waiting.</p>
+              <EmptyState
+                icon={<UserCheckIcon size={20} />}
+                title="Review queue is clear"
+                description="No submitted citizen applications are currently waiting for review."
+              />
             )}
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="flex items-center justify-between">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <h2 className="text-lg font-bold text-slate-900">Recent Audit Activity</h2>
-            <Link to="/government/audit" className="text-xs font-bold text-emerald-700 underline">
-              View all logs
+            <Link
+              to="/government/audit"
+              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:underline"
+            >
+              <span>View all logs</span>
+              <ArrowRightIcon size={13} />
             </Link>
           </div>
           <div className="mt-4 space-y-3">
             {auditLogs.slice(0, 4).map((log) => (
-              <div key={log.id} className="rounded-xl bg-slate-50 p-3.5 text-xs">
-                <p className="font-bold text-slate-900">{log.action}</p>
-                <p className="mt-0.5 text-slate-500">
-                  {log.entity_type} · {new Date(log.created_at).toLocaleString()}
-                </p>
+              <div
+                key={log.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-slate-50/75 p-3.5 text-xs"
+              >
+                <div>
+                  <span className="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-800 ring-1 ring-emerald-700/15">
+                    {log.action}
+                  </span>
+                  <p className="mt-1.5 text-slate-500">
+                    {log.entity_type} · {new Date(log.created_at).toLocaleString()}
+                  </p>
+                </div>
               </div>
             ))}
             {auditLogs.length === 0 && (
-              <p className="text-sm text-slate-500">No audit events recorded yet.</p>
+              <EmptyState
+                icon={<HistoryIcon size={20} />}
+                title="No audit events yet"
+                description="Official approvals, document accesses, and blockchain events are logged here."
+              />
             )}
           </div>
         </section>
@@ -145,7 +232,9 @@ export function GovernmentDashboardPage({ session }: { session: Session }) {
 }
 
 export function ReviewApplicationsPage({ token }: { token: string }) {
-  const [statusFilter, setStatusFilter] = useState<"submitted" | "approved" | "rejected">("submitted");
+  const [statusFilter, setStatusFilter] = useState<"submitted" | "approved" | "rejected">(
+    "submitted",
+  );
   const [applications, setApplications] = useState<GovernmentApplication[]>([]);
   const [remarks, setRemarks] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
@@ -190,7 +279,7 @@ export function ReviewApplicationsPage({ token }: { token: string }) {
         "Unable to record decision.",
       );
       setMessage(`"${application.property_title}" was marked ${decision}.`);
-      await load();
+      load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to record decision.");
     }
@@ -198,83 +287,81 @@ export function ReviewApplicationsPage({ token }: { token: string }) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-            Application Adjudication
-          </p>
-          <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Registration Review Queue</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Inspect property details and decrypted IPFS documents, then approve or reject with remarks.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {(["submitted", "approved", "rejected"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setStatusFilter(tab)}
-              className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize transition ${
-                statusFilter === tab
-                  ? "bg-emerald-700 text-white"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Application Adjudication"
+        title="Registration Review Queue"
+        description="Inspect property details and decrypted IPFS documents, then approve or reject with remarks."
+        actions={
+          <div className="flex gap-1.5">
+            {(["submitted", "approved", "rejected"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setStatusFilter(tab)}
+                className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize transition ${
+                  statusFilter === tab
+                    ? "bg-emerald-800 text-white shadow-2xs"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
-      {message && (
-        <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-          {error}
-        </p>
-      )}
+      {message && <AlertBanner tone="success">{message}</AlertBanner>}
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-      <div className="mt-6 space-y-5">
+      <div className="space-y-5">
         {applications.map((application) => (
           <article
             key={application.id}
-            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+            className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">{application.property_title}</h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Owner: {application.owner_name} ({application.owner_email})
+                  Owner: <strong>{application.owner_name}</strong> ({application.owner_email})
                 </p>
               </div>
               <ApplicationStatusBadge status={application.status} />
             </div>
 
-            <dl className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-3">
+            <dl className="mt-4 grid gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/75 p-4 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-xs font-semibold text-slate-500">Type</dt>
-                <dd className="font-semibold text-slate-900">{application.property_type}</dd>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Type
+                </dt>
+                <dd className="mt-0.5 font-semibold text-slate-900">{application.property_type}</dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-slate-500">Area</dt>
-                <dd className="font-semibold text-slate-900">{application.area_sq_meters} m²</dd>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Area
+                </dt>
+                <dd className="mt-0.5 tabular-nums font-semibold text-slate-900">
+                  {application.area_sq_meters} m²
+                </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-slate-500">Address</dt>
-                <dd className="font-semibold text-slate-900">{application.address}</dd>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Address
+                </dt>
+                <dd className="mt-0.5 font-semibold text-slate-900">{application.address}</dd>
               </div>
             </dl>
 
-            <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm">
-              <p className="font-bold text-slate-900">Supporting documents</p>
+            <div className="mt-4 rounded-2xl border border-slate-200/70 bg-slate-50/60 p-4 text-sm">
+              <p className="font-bold text-slate-900">
+                Supporting documents ({application.documents.length})
+              </p>
               <DocumentList documents={application.documents} token={token} />
             </div>
 
             {application.status === "submitted" ? (
-              <div className="mt-4 border-t border-slate-100 pt-4">
+              <div className="mt-5 border-t border-slate-100 pt-5">
                 <label className="block text-sm font-semibold text-slate-800">
                   Decision remark <span className="text-rose-600">*</span>
                   <textarea
@@ -285,22 +372,22 @@ export function ReviewApplicationsPage({ token }: { token: string }) {
                     minLength={3}
                     maxLength={2000}
                     rows={3}
-                    placeholder="Enter verification notes (3-2,000 characters)..."
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-sm"
+                    placeholder="Enter verification notes (3–2,000 characters)..."
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm focus:border-emerald-600 focus:outline-none"
                   />
                 </label>
-                <div className="mt-3 flex flex-wrap gap-3">
+                <div className="mt-3.5 flex flex-wrap gap-3">
                   <button
                     type="button"
                     onClick={() => void decide(application, "approved")}
-                    className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
+                    className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-900"
                   >
                     Approve Application
                   </button>
                   <button
                     type="button"
                     onClick={() => void decide(application, "rejected")}
-                    className="rounded-xl bg-rose-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-rose-800"
+                    className="rounded-xl bg-rose-700 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-rose-800"
                   >
                     Reject Application
                   </button>
@@ -308,7 +395,7 @@ export function ReviewApplicationsPage({ token }: { token: string }) {
               </div>
             ) : (
               application.decision_remark && (
-                <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                <p className="mt-4 rounded-xl border border-slate-200/70 bg-slate-50 p-3.5 text-xs text-slate-700">
                   <strong>Recorded decision remark:</strong> {application.decision_remark}
                 </p>
               )
@@ -317,9 +404,11 @@ export function ReviewApplicationsPage({ token }: { token: string }) {
         ))}
 
         {applications.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-            No {statusFilter} applications found.
-          </p>
+          <EmptyState
+            icon={<UserCheckIcon size={22} />}
+            title={`No ${statusFilter} applications found`}
+            description="Switch tabs above to inspect approved or rejected applications."
+          />
         )}
       </div>
     </div>
@@ -347,7 +436,10 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
     void Promise.all([
       apiFetchJson<GovernmentApplication[]>("/government/blockchain/eligible-applications", token),
       apiFetchJson<BlockchainTransaction[]>("/government/blockchain/transactions", token),
-      apiFetchJson<RegisteredPropertyOption[]>("/government/blockchain/registered-properties", token),
+      apiFetchJson<RegisteredPropertyOption[]>(
+        "/government/blockchain/registered-properties",
+        token,
+      ),
     ])
       .then(([eligibleData, txData, registeredData]) => {
         if (!active) return;
@@ -384,7 +476,7 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
       setMessage(
         `${label} ${tx.status}${tx.transaction_hash ? ` (${tx.transaction_hash})` : ""}.`,
       );
-      await load();
+      load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : `${label} could not be started.`);
     } finally {
@@ -397,8 +489,14 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
     setError("");
     try {
       const [verification, history] = await Promise.all([
-        apiFetchJson<BlockchainVerification>(`/properties/${propertyId}/blockchain-verification`, token),
-        apiFetchJson<BlockchainHistory>(`/government/blockchain/properties/${propertyId}/history`, token),
+        apiFetchJson<BlockchainVerification>(
+          `/properties/${propertyId}/blockchain-verification`,
+          token,
+        ),
+        apiFetchJson<BlockchainHistory>(
+          `/government/blockchain/properties/${propertyId}/history`,
+          token,
+        ),
       ]);
       setInspection({ verification, history });
     } catch (reason) {
@@ -408,50 +506,43 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-            Smart Contract Registry
-          </p>
-          <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Blockchain Console</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Anchor approved properties on-chain, inspect smart-contract history, and audit receipts.
-          </p>
+      <PageHeader
+        eyebrow="Smart Contract Registry"
+        title="Blockchain Console"
+        description="Anchor approved properties on PropertyRegistry.sol, inspect opaque ownership history, and audit mined receipts."
+        actions={
+          <button
+            type="button"
+            onClick={load}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50"
+          >
+            <RefreshIcon size={13} />
+            <span>Refresh records</span>
+          </button>
+        }
+      />
+
+      {message && <AlertBanner tone="success">{message}</AlertBanner>}
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
+
+      <section className="mb-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-4">
+          <LandmarkIcon size={18} className="text-emerald-700" />
+          <h2 className="text-lg font-bold text-slate-900">
+            Approved applications awaiting registration ({eligible.length})
+          </h2>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700"
-        >
-          Refresh records
-        </button>
-      </div>
-
-      {message && (
-        <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-          {error}
-        </p>
-      )}
-
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 className="text-xl font-bold text-slate-900">
-          Approved applications awaiting registration ({eligible.length})
-        </h2>
         <div className="mt-4 space-y-3">
           {eligible.map((application) => (
             <article
               key={application.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/75 p-4"
             >
               <div>
                 <p className="font-bold text-slate-900">{application.property_title}</p>
-                <p className="text-xs text-slate-600">
-                  Owner: {application.owner_name} · {application.documents.length} document(s)
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Owner: {application.owner_name} · {application.documents.length} encrypted
+                  document(s)
                 </p>
               </div>
               <button
@@ -463,27 +554,31 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
                     "Registration",
                   )
                 }
-                className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-900 disabled:opacity-50"
               >
-                {busy.endsWith(`/applications/${application.id}/register`)
-                  ? "Submitting..."
-                  : "Register on chain"}
+                <ShieldCheckIcon size={14} />
+                <span>
+                  {busy.endsWith(`/applications/${application.id}/register`)
+                    ? "Submitting..."
+                    : "Register on chain"}
+                </span>
               </button>
             </article>
           ))}
           {eligible.length === 0 && (
-            <p className="text-sm text-slate-500">
+            <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-500">
               No approved applications with supporting documents are waiting for registration.
             </p>
           )}
         </div>
       </section>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-xl font-bold text-slate-900">Registered Property Inspection</h2>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <h2 className="text-lg font-bold text-slate-900">Registered Property Inspection</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Verify on-chain document manifest commitment, inspect opaque ownership history, or sync document hash updates.
+            Verify on-chain document manifest commitment, inspect opaque ownership history, or sync
+            document hash updates.
           </p>
           <label className="mt-4 block text-sm font-semibold text-slate-800">
             Registered property
@@ -494,13 +589,14 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
                 setInspection(null);
               }}
               disabled={registered.length === 0}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm focus:border-emerald-600 focus:outline-none disabled:opacity-60"
             >
               {registered.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.title} · {item.current_owner_name}
                 </option>
               ))}
+              {registered.length === 0 && <option value="">No registered properties yet</option>}
             </select>
           </label>
           <div className="mt-4 flex flex-wrap gap-2.5">
@@ -508,9 +604,10 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
               type="button"
               disabled={!propertyId}
               onClick={() => void inspectPropertyOnChain()}
-              className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-900 disabled:opacity-50"
             >
-              Verify & Inspect History
+              <ShieldCheckIcon size={14} />
+              <span>Verify &amp; Inspect History</span>
             </button>
             <button
               type="button"
@@ -521,33 +618,53 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
                   "Document hash update",
                 )
               }
-              className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
-              Sync document hash
+              <RefreshIcon size={13} />
+              <span>Sync document hash</span>
             </button>
           </div>
+
           {inspection && (
-            <div className="mt-4 space-y-2 rounded-xl bg-slate-50 p-4 text-xs">
-              <p>
-                <strong>Registered on chain:</strong> {inspection.verification.registered ? "Yes" : "No"}
-              </p>
-              <p>
-                <strong>Integrity verified:</strong>{" "}
-                {inspection.verification.integrity_verified ? "Verified" : "Mismatch"}
-              </p>
-              {inspection.verification.document_hash && (
-                <p className="break-all font-mono text-slate-600">
-                  On-chain hash: {inspection.verification.document_hash}
+            <div className="mt-5 space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4 text-xs">
+              <div className="flex flex-wrap gap-4">
+                <p>
+                  <strong>Registered on chain:</strong>{" "}
+                  {inspection.verification.registered ? "Yes" : "No"}
                 </p>
+                <p>
+                  <strong>Integrity verified:</strong>{" "}
+                  <span
+                    className={
+                      inspection.verification.integrity_verified
+                        ? "font-bold text-emerald-700"
+                        : "font-bold text-rose-700"
+                    }
+                  >
+                    {inspection.verification.integrity_verified ? "Verified" : "Mismatch"}
+                  </span>
+                </p>
+              </div>
+              {inspection.verification.document_hash && (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200/70">
+                  <p className="min-w-0 flex-1 truncate font-mono text-slate-600">
+                    On-chain hash: {inspection.verification.document_hash}
+                  </p>
+                  <CopyValueButton value={inspection.verification.document_hash} label="Hash" />
+                </div>
               )}
               <div>
-                <p className="font-semibold text-slate-800">
+                <p className="font-bold text-slate-800">
                   Opaque owner references ({inspection.history.owner_references.length}):
                 </p>
-                <ul className="mt-1 space-y-1 font-mono text-[11px] text-slate-600">
+                <ul className="mt-2 space-y-1.5 font-mono text-[11px] text-slate-600">
                   {inspection.history.owner_references.map((ref, idx) => (
-                    <li key={`${ref}-${idx}`} className="break-all">
-                      #{idx + 1}: {ref}
+                    <li
+                      key={`${ref}-${idx}`}
+                      className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200/70"
+                    >
+                      <span className="font-bold text-emerald-700">#{idx + 1}</span>
+                      <span className="min-w-0 flex-1 break-all">{ref}</span>
                     </li>
                   ))}
                 </ul>
@@ -556,11 +673,14 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-xl font-bold text-slate-900">Transaction History</h2>
-          <div className="mt-4 max-h-96 space-y-3 overflow-y-auto">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+          <h2 className="text-lg font-bold text-slate-900">Transaction History</h2>
+          <div className="mt-4 max-h-[26rem] space-y-3 overflow-y-auto pr-1">
             {transactions.map((tx) => (
-              <article key={tx.id} className="rounded-xl bg-slate-50 p-4 text-xs">
+              <article
+                key={tx.id}
+                className="rounded-2xl border border-slate-200/70 bg-slate-50/75 p-4 text-xs"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-bold text-slate-900">{tx.property_title}</p>
                   <BlockchainStatusBadge status={tx.status} />
@@ -571,17 +691,28 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
                   {tx.target_owner_name ? ` → ${tx.target_owner_name}` : ""}
                 </p>
                 {tx.transaction_hash && (
-                  <p className="mt-1.5 break-all font-mono text-slate-500">Tx: {tx.transaction_hash}</p>
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200/70">
+                    <p className="min-w-0 flex-1 truncate font-mono text-slate-600">
+                      Tx: {tx.transaction_hash}
+                    </p>
+                    <CopyValueButton value={tx.transaction_hash} label="Tx" />
+                  </div>
                 )}
-                {tx.block_number !== null && (
-                  <p className="mt-1 text-slate-500">Block #{tx.block_number}</p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-slate-500">
+                  <span>{tx.block_number !== null ? `Block #${tx.block_number}` : "Unmined"}</span>
+                  <span>{new Date(tx.created_at).toLocaleString()}</span>
+                </div>
+                {tx.error_message && (
+                  <p className="mt-2 font-medium text-rose-700">{tx.error_message}</p>
                 )}
-                {tx.error_message && <p className="mt-1.5 text-rose-700">{tx.error_message}</p>}
-                <p className="mt-1 text-slate-400">{new Date(tx.created_at).toLocaleString()}</p>
               </article>
             ))}
             {transactions.length === 0 && (
-              <p className="text-sm text-slate-500">No blockchain transactions recorded yet.</p>
+              <EmptyState
+                icon={<ShieldCheckIcon size={20} />}
+                title="No blockchain transactions recorded"
+                description="Register an approved property above to anchor its first commitment on-chain."
+              />
             )}
           </div>
         </section>
@@ -593,15 +724,11 @@ export function GovernmentBlockchainPage({ token }: { token: string }) {
 export function GovernmentMapPage({ token }: { token: string }) {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-          Spatial Inventory
-        </p>
-        <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Property Inventory Map</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Inspect all registered and draft parcel boundaries across the jurisdiction.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Spatial Inventory"
+        title="Property Inventory Map"
+        description="Inspect all registered and draft parcel boundaries across the jurisdiction."
+      />
       <PropertyMap token={token} role="government" />
     </div>
   );
@@ -649,7 +776,7 @@ export function GovernmentTransfersPage({ token }: { token: string }) {
         "Unable to process transfer decision.",
       );
       setMessage(`Transfer request for "${request.property_title}" updated.`);
-      await load();
+      load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to process transfer decision.");
     }
@@ -657,37 +784,26 @@ export function GovernmentTransfersPage({ token }: { token: string }) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-            Conveyance Control
-          </p>
-          <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Ownership Transfers</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Blockchain-backed ownership updates in PostgreSQL only after a confirmed receipt.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700"
-        >
-          Refresh
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Conveyance Control"
+        title="Ownership Transfers"
+        description="Blockchain-backed ownership updates in PostgreSQL only after a confirmed receipt."
+        actions={
+          <button
+            type="button"
+            onClick={load}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50"
+          >
+            <RefreshIcon size={13} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
 
-      {message && (
-        <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-          {error}
-        </p>
-      )}
+      {message && <AlertBanner tone="success">{message}</AlertBanner>}
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-      <div className="mt-6 space-y-4">
+      <div className="space-y-4">
         {transfers.map((request) => {
           const canApprove =
             request.status === "pending" ||
@@ -696,27 +812,33 @@ export function GovernmentTransfersPage({ token }: { token: string }) {
           return (
             <article
               key={request.id}
-              className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs text-sm"
+              className="rounded-2xl border border-slate-200/90 bg-white p-6 text-sm shadow-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-slate-900">{request.property_title}</h2>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold capitalize">
-                  {request.status}
-                  {request.blockchain_transaction_status
-                    ? ` · chain ${request.blockchain_transaction_status}`
-                    : ""}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <TransferStatusBadge status={request.status} />
+                  {request.blockchain_transaction_status && (
+                    <BlockchainStatusBadge status={request.blockchain_transaction_status} />
+                  )}
+                </div>
               </div>
-              <p className="mt-1 text-slate-600">
-                {request.requester_name} → {request.target_owner_name} ({request.target_owner_email})
+              <p className="mt-1.5 text-slate-600">
+                <strong>{request.requester_name}</strong> →{" "}
+                <strong>{request.target_owner_name}</strong> ({request.target_owner_email})
               </p>
               {request.blockchain_transaction_hash && (
-                <p className="mt-2 break-all font-mono text-xs text-slate-500">
-                  Tx: {request.blockchain_transaction_hash}
-                </p>
+                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200/70">
+                  <p className="min-w-0 flex-1 truncate font-mono text-xs text-slate-600">
+                    Tx: {request.blockchain_transaction_hash}
+                  </p>
+                  <CopyValueButton value={request.blockchain_transaction_hash} label="Tx" />
+                </div>
               )}
               {request.blockchain_error && (
-                <p className="mt-2 text-xs text-rose-700">{request.blockchain_error}</p>
+                <p className="mt-2.5 text-xs font-medium text-rose-700">
+                  {request.blockchain_error}
+                </p>
               )}
               {canApprove ? (
                 <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
@@ -726,21 +848,23 @@ export function GovernmentTransfersPage({ token }: { token: string }) {
                       setRemarks((prev) => ({ ...prev, [request.id]: event.target.value }))
                     }
                     placeholder="Official remark (3+ characters)..."
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:outline-none"
                   />
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2.5">
                     <button
                       type="button"
                       onClick={() => void decide(request, "approved")}
-                      className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white"
+                      className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-900"
                     >
-                      {request.status === "pending" ? "Approve Transfer" : "Retry / Confirm Transfer"}
+                      {request.status === "pending"
+                        ? "Approve Transfer"
+                        : "Retry / Confirm Transfer"}
                     </button>
                     {request.status === "pending" && (
                       <button
                         type="button"
                         onClick={() => void decide(request, "rejected")}
-                        className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white"
+                        className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-800"
                       >
                         Reject Transfer
                       </button>
@@ -749,7 +873,7 @@ export function GovernmentTransfersPage({ token }: { token: string }) {
                 </div>
               ) : (
                 request.decision_remark && (
-                  <p className="mt-3 text-xs text-slate-600">
+                  <p className="mt-3.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                     <strong>Remark:</strong> {request.decision_remark}
                   </p>
                 )
@@ -758,9 +882,11 @@ export function GovernmentTransfersPage({ token }: { token: string }) {
           );
         })}
         {transfers.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-            No transfer requests found.
-          </p>
+          <EmptyState
+            icon={<ArrowLeftRightIcon size={22} />}
+            title="No transfer requests found"
+            description="Citizen ownership-transfer applications will appear here for adjudication."
+          />
         )}
       </div>
     </div>
@@ -780,7 +906,10 @@ export function GovernmentTaxesPage({ token }: { token: string }) {
   useEffect(() => {
     let active = true;
     void Promise.all([
-      apiFetchJson<GovernmentApplication[]>("/government/applications?status_filter=approved", token),
+      apiFetchJson<GovernmentApplication[]>(
+        "/government/applications?status_filter=approved",
+        token,
+      ),
       apiFetchJson<TaxRecord[]>("/government/taxes", token),
     ])
       .then(([apps, taxList]) => {
@@ -821,7 +950,7 @@ export function GovernmentTaxesPage({ token }: { token: string }) {
       );
       formElement.reset();
       setMessage("Property tax record created.");
-      await load();
+      load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to create tax record.");
     }
@@ -838,36 +967,40 @@ export function GovernmentTaxesPage({ token }: { token: string }) {
         "Unable to update tax status.",
       );
       setMessage("Tax payment status updated.");
-      await load();
+      load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to update tax status.");
     }
   }
 
+  const paidCount = taxes.filter((t) => t.payment_status === "paid").length;
+  const pendingCount = taxes.filter((t) => t.payment_status !== "paid").length;
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-          Revenue Administration
-        </p>
-        <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Property Tax Management</h1>
-      </div>
+      <PageHeader
+        eyebrow="Revenue Administration"
+        title="Property Tax Management"
+        description="Issue annual tax assessments for approved properties and maintain payment status."
+        actions={
+          <div className="flex gap-3 text-xs font-semibold">
+            <span className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-slate-700">
+              Paid: <strong className="tabular-nums text-emerald-700">{paidCount}</strong>
+            </span>
+            <span className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-slate-700">
+              Unpaid/Overdue: <strong className="tabular-nums text-amber-700">{pendingCount}</strong>
+            </span>
+          </div>
+        }
+      />
 
-      {message && (
-        <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-          {error}
-        </p>
-      )}
+      {message && <AlertBanner tone="success">{message}</AlertBanner>}
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12">
         <form
           onSubmit={addTax}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5"
+          className="h-fit rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-5"
         >
           <h2 className="text-lg font-bold text-slate-900">Add property tax record</h2>
           <label className="mt-4 block text-sm font-semibold text-slate-800">
@@ -876,16 +1009,17 @@ export function GovernmentTaxesPage({ token }: { token: string }) {
               name="property_id"
               required
               disabled={properties.length === 0}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm focus:border-emerald-600 focus:outline-none disabled:opacity-60"
             >
               {properties.map((property) => (
                 <option key={property.id} value={property.id}>
                   {property.title}
                 </option>
               ))}
+              {properties.length === 0 && <option value="">No approved properties</option>}
             </select>
           </label>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-semibold text-slate-800">
               Tax year <span className="text-rose-600">*</span>
               <input
@@ -895,7 +1029,7 @@ export function GovernmentTaxesPage({ token }: { token: string }) {
                 max="2100"
                 defaultValue={currentYear}
                 required
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </label>
             <label className="text-sm font-semibold text-slate-800">
@@ -906,49 +1040,60 @@ export function GovernmentTaxesPage({ token }: { token: string }) {
                 min="0.01"
                 step="0.01"
                 required
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm"
+                placeholder="1500"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </label>
           </div>
           <button
             type="submit"
             disabled={properties.length === 0}
-            className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+            className="mt-5 w-full rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-900 disabled:opacity-50"
           >
             Save tax record
           </button>
         </form>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-7">
           <h2 className="text-lg font-bold text-slate-900">All tax records</h2>
           <div className="mt-4 space-y-3">
             {taxes.map((tax) => (
               <div
                 key={tax.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/75 p-4 text-sm"
               >
                 <div>
                   <p className="font-bold text-slate-900">{tax.property_title}</p>
-                  <p className="text-xs text-slate-500">
-                    Year {tax.tax_year} · ₹{tax.amount.toLocaleString("en-IN")}
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Year {tax.tax_year} ·{" "}
+                    <span className="tabular-nums font-semibold text-slate-700">
+                      {formatCurrencyAmount(tax.amount)}
+                    </span>
                   </p>
                 </div>
-                <select
-                  aria-label={`Payment status for ${tax.property_title} ${tax.tax_year}`}
-                  value={tax.payment_status}
-                  onChange={(event) =>
-                    void updateStatus(tax.id, event.target.value as TaxRecord["payment_status"])
-                  }
-                  className="rounded-xl border border-slate-300 bg-white p-2 text-xs font-semibold"
-                >
-                  <option value="unpaid">Unpaid</option>
-                  <option value="paid">Paid</option>
-                  <option value="overdue">Overdue</option>
-                </select>
+                <div className="flex items-center gap-2.5">
+                  <TaxStatusBadge status={tax.payment_status} />
+                  <select
+                    aria-label={`Payment status for ${tax.property_title} ${tax.tax_year}`}
+                    value={tax.payment_status}
+                    onChange={(event) =>
+                      void updateStatus(tax.id, event.target.value as TaxRecord["payment_status"])
+                    }
+                    className="rounded-xl border border-slate-300 bg-white p-2 text-xs font-semibold focus:border-emerald-600 focus:outline-none"
+                  >
+                    <option value="unpaid">Unpaid</option>
+                    <option value="paid">Paid</option>
+                    <option value="overdue">Overdue</option>
+                  </select>
+                </div>
               </div>
             ))}
             {taxes.length === 0 && (
-              <p className="text-sm text-slate-500">No tax records created yet.</p>
+              <EmptyState
+                icon={<CoinsIcon size={20} />}
+                title="No tax records created yet"
+                description="Use the form on the left to add an annual assessment for an approved property."
+              />
             )}
           </div>
         </section>
@@ -969,7 +1114,10 @@ export function GovernmentNoticesPage({ token }: { token: string }) {
   useEffect(() => {
     let active = true;
     void Promise.all([
-      apiFetchJson<GovernmentApplication[]>("/government/applications?status_filter=approved", token),
+      apiFetchJson<GovernmentApplication[]>(
+        "/government/applications?status_filter=approved",
+        token,
+      ),
       apiFetchJson<Notice[]>("/government/notices", token),
     ])
       .then(([apps, noticeList]) => {
@@ -1010,7 +1158,7 @@ export function GovernmentNoticesPage({ token }: { token: string }) {
       );
       formElement.reset();
       setMessage("Notice published.");
-      await load();
+      load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to publish notice.");
     }
@@ -1018,35 +1166,26 @@ export function GovernmentNoticesPage({ token }: { token: string }) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-          Public Communications
-        </p>
-        <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Government Notices</h1>
-      </div>
+      <PageHeader
+        eyebrow="Public Communications"
+        title="Government Notices"
+        description="Publish global citizen announcements or parcel-targeted official notices."
+      />
 
-      {message && (
-        <p role="status" className="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-          {error}
-        </p>
-      )}
+      {message && <AlertBanner tone="success">{message}</AlertBanner>}
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12">
         <form
           onSubmit={publishNotice}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5"
+          className="h-fit rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-5"
         >
           <h2 className="text-lg font-bold text-slate-900">Publish notice</h2>
           <label className="mt-4 block text-sm font-semibold text-slate-800">
             Audience
             <select
               name="property_id"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm focus:border-emerald-600 focus:outline-none"
             >
               <option value="">All citizens (global)</option>
               {properties.map((property) => (
@@ -1056,17 +1195,18 @@ export function GovernmentNoticesPage({ token }: { token: string }) {
               ))}
             </select>
           </label>
-          <label className="mt-3 block text-sm font-semibold text-slate-800">
+          <label className="mt-3.5 block text-sm font-semibold text-slate-800">
             Title <span className="text-rose-600">*</span>
             <input
               name="title"
               minLength={3}
               maxLength={160}
               required
-              className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm"
+              placeholder="Registry schedule or parcel notice"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </label>
-          <label className="mt-3 block text-sm font-semibold text-slate-800">
+          <label className="mt-3.5 block text-sm font-semibold text-slate-800">
             Notice content <span className="text-rose-600">*</span>
             <textarea
               name="body"
@@ -1074,33 +1214,44 @@ export function GovernmentNoticesPage({ token }: { token: string }) {
               maxLength={5000}
               rows={4}
               required
-              className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm"
+              placeholder="Write the official notice message..."
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </label>
           <button
             type="submit"
-            className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white"
+            className="mt-5 w-full rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-900"
           >
             Publish notice
           </button>
         </form>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-7">
           <h2 className="text-lg font-bold text-slate-900">Published notices</h2>
           <div className="mt-4 space-y-3">
             {notices.map((notice) => (
-              <article key={notice.id} className="rounded-xl bg-slate-50 p-4 text-sm">
+              <article
+                key={notice.id}
+                className="rounded-2xl border border-slate-200/70 bg-slate-50/75 p-4 text-sm"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-bold text-slate-900">{notice.title}</p>
-                  <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                  <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
                     {notice.property_title ?? "All citizens"}
                   </span>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-slate-700">{notice.body}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {new Date(notice.created_at).toLocaleString()}
+                </p>
+                <p className="mt-2.5 whitespace-pre-wrap text-slate-700">{notice.body}</p>
               </article>
             ))}
             {notices.length === 0 && (
-              <p className="text-sm text-slate-500">No notices published yet.</p>
+              <EmptyState
+                icon={<BellIcon size={20} />}
+                title="No notices published yet"
+                description="Publish a global or parcel-targeted notice using the form on the left."
+              />
             )}
           </div>
         </section>
@@ -1129,60 +1280,90 @@ export function AuditLogsPage({ token }: { token: string }) {
       log.entity_type.toLowerCase().includes(query.toLowerCase()),
   );
 
+  function actionStyle(action: string): string {
+    if (action.includes("rejected") || action.includes("failed")) {
+      return "bg-rose-50 text-rose-800 ring-rose-300/70";
+    }
+    if (action.includes("approved") || action.includes("confirmed") || action.includes("completed")) {
+      return "bg-emerald-50 text-emerald-800 ring-emerald-300/70";
+    }
+    return "bg-slate-100 text-slate-800 ring-slate-300/70";
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-            Compliance & Traceability
-          </p>
-          <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Audit Logs</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Chronological log of official decisions, document uploads/accesses, transfers, and blockchain transactions.
-          </p>
-        </div>
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Filter by action or entity..."
-          aria-label="Filter audit logs"
-          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm"
-        />
-      </div>
+      <PageHeader
+        eyebrow="Compliance & Traceability"
+        title="Audit Logs"
+        description="Chronological log of official decisions, document uploads/accesses, transfers, and blockchain transactions."
+        actions={
+          <div className="relative min-w-64">
+            <SearchIcon
+              size={15}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Filter by action or entity..."
+              aria-label="Filter audit logs"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3.5 text-sm focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+        }
+      />
 
-      {error && (
-        <p role="alert" className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
-          {error}
-        </p>
-      )}
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-      <div className="mt-6 space-y-3">
+      <div className="space-y-3">
         {filtered.map((log) => (
           <article
             key={log.id}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs text-sm"
+            className="rounded-2xl border border-slate-200/90 bg-white p-5 text-sm shadow-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-bold text-emerald-800">
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${actionStyle(log.action)}`}
+              >
                 {log.action}
               </span>
               <span className="text-xs text-slate-500">
                 {new Date(log.created_at).toLocaleString()}
               </span>
             </div>
-            <p className="mt-2 text-xs text-slate-600">
-              Entity: <strong>{log.entity_type}</strong> · ID:{" "}
-              <code className="font-mono">{log.entity_id}</code>
-            </p>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
-              {JSON.stringify(log.details, null, 2)}
-            </pre>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <span>
+                Entity: <strong className="text-slate-900">{log.entity_type}</strong>
+              </span>
+              <span className="text-slate-300">·</span>
+              <code className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                {log.entity_id}
+              </code>
+              <CopyValueButton value={log.entity_id} label="ID" />
+            </div>
+
+            {Object.keys(log.details).length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {Object.entries(log.details).map(([key, value]) => (
+                  <span
+                    key={key}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-xs"
+                  >
+                    <span className="font-semibold text-slate-500">{key}:</span>
+                    <span className="font-mono text-slate-800">{value}</span>
+                  </span>
+                ))}
+              </div>
+            )}
           </article>
         ))}
         {filtered.length === 0 && !error && (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-            No audit logs match this filter.
-          </p>
+          <EmptyState
+            icon={<MapPinIcon size={22} />}
+            title="No audit logs match this filter"
+            description="Clear the filter input or record new application/blockchain activity."
+          />
         )}
       </div>
     </div>

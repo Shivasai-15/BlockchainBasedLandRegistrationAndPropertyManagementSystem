@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetchJson } from "./api";
 import { Footer } from "./components/Footer";
+import { ArrowRightIcon, LockIcon } from "./components/Icons";
 import { Navbar } from "./components/Navbar";
 import {
   CitizenDashboardPage,
@@ -60,16 +61,28 @@ function ProtectedNotice({
   ctaTo: string;
 }) {
   return (
-    <div className="mx-auto max-w-xl px-4 py-16 text-center">
-      <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xs">
-        <h1 className="text-2xl font-extrabold text-slate-900">{title}</h1>
-        <p className="mt-2 text-sm text-slate-600">{description}</p>
-        <Link
-          to={ctaTo}
-          className="mt-6 inline-block rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white"
-        >
-          {ctaLabel}
-        </Link>
+    <div className="mx-auto max-w-xl px-4 py-20 text-center animate-fade-up">
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-8 shadow-sm sm:p-10">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-800 ring-1 ring-emerald-700/15">
+          <LockIcon size={24} />
+        </span>
+        <h1 className="mt-5 text-2xl font-extrabold text-slate-900">{title}</h1>
+        <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{description}</p>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            to={ctaTo}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-900"
+          >
+            <span>{ctaLabel}</span>
+            <ArrowRightIcon size={15} />
+          </Link>
+          <Link
+            to="/"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            Back to Home
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -207,7 +220,7 @@ function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#f6f7f4] bg-canvas-accent text-slate-900">
       <Navbar pathname={pathname} session={session} onLogout={() => void logout()} />
       <main className="flex-1">{renderPage()}</main>
       <Footer />

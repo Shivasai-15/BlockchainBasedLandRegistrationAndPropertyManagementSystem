@@ -1,8 +1,28 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Link } from "../router";
 import type { Session } from "../types";
+import {
+  ArrowLeftRightIcon,
+  BellIcon,
+  BrandMarkIcon,
+  BuildingIcon,
+  CloseIcon,
+  CoinsIcon,
+  CompassIcon,
+  FileTextIcon,
+  HistoryIcon,
+  LandmarkIcon,
+  LayersIcon,
+  LogOutIcon,
+  MapPinIcon,
+  MenuIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
+  UserCheckIcon,
+} from "./Icons";
 
-type NavItem = { label: string; to: string };
+type NavItem = { label: string; to: string; icon?: ReactNode };
 
 const PUBLIC_LINKS: NavItem[] = [
   { label: "Home", to: "/" },
@@ -12,29 +32,34 @@ const PUBLIC_LINKS: NavItem[] = [
 ];
 
 const CITIZEN_LINKS: NavItem[] = [
-  { label: "Dashboard", to: "/dashboard" },
-  { label: "Draft Property", to: "/draft-properties" },
-  { label: "My Properties", to: "/properties" },
-  { label: "Documents", to: "/documents" },
-  { label: "GIS Map", to: "/map" },
-  { label: "Marketplace", to: "/marketplace" },
-  { label: "Transfers", to: "/transfers" },
-  { label: "Taxes", to: "/taxes" },
-  { label: "Notices", to: "/notices" },
-  { label: "Settings", to: "/settings" },
+  { label: "Dashboard", to: "/dashboard", icon: <CompassIcon size={14} /> },
+  { label: "Draft Property", to: "/draft-properties", icon: <LayersIcon size={14} /> },
+  { label: "My Properties", to: "/properties", icon: <BuildingIcon size={14} /> },
+  { label: "Documents", to: "/documents", icon: <FileTextIcon size={14} /> },
+  { label: "GIS Map", to: "/map", icon: <MapPinIcon size={14} /> },
+  { label: "Marketplace", to: "/marketplace", icon: <LandmarkIcon size={14} /> },
+  { label: "Transfers", to: "/transfers", icon: <ArrowLeftRightIcon size={14} /> },
+  { label: "Taxes", to: "/taxes", icon: <CoinsIcon size={14} /> },
+  { label: "Notices", to: "/notices", icon: <BellIcon size={14} /> },
 ];
 
 const GOVERNMENT_LINKS: NavItem[] = [
-  { label: "Dashboard", to: "/government" },
-  { label: "Review Queue", to: "/government/review" },
-  { label: "Blockchain", to: "/government/blockchain" },
-  { label: "GIS Inventory", to: "/government/map" },
-  { label: "Transfers", to: "/government/transfers" },
-  { label: "Taxes", to: "/government/taxes" },
-  { label: "Notices", to: "/government/notices" },
-  { label: "Audit Logs", to: "/government/audit" },
-  { label: "Settings", to: "/settings" },
+  { label: "Dashboard", to: "/government", icon: <CompassIcon size={14} /> },
+  { label: "Review Queue", to: "/government/review", icon: <UserCheckIcon size={14} /> },
+  { label: "Blockchain", to: "/government/blockchain", icon: <ShieldCheckIcon size={14} /> },
+  { label: "GIS Inventory", to: "/government/map", icon: <MapPinIcon size={14} /> },
+  { label: "Transfers", to: "/government/transfers", icon: <ArrowLeftRightIcon size={14} /> },
+  { label: "Taxes", to: "/government/taxes", icon: <CoinsIcon size={14} /> },
+  { label: "Notices", to: "/government/notices", icon: <BellIcon size={14} /> },
+  { label: "Audit Logs", to: "/government/audit", icon: <HistoryIcon size={14} /> },
 ];
+
+function userInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export function Navbar({
   pathname,
@@ -57,22 +82,22 @@ export function Navbar({
     : [];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-7">
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
-            className="flex items-center gap-2.5 text-slate-900 no-underline"
+            className="group flex items-center gap-3 text-slate-900 no-underline"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-700 text-sm font-extrabold text-white shadow-sm">
-              TL
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-700 text-emerald-100 shadow-sm ring-1 ring-emerald-950/20 transition-transform duration-200 group-hover:scale-105">
+              <BrandMarkIcon size={20} />
             </span>
             <span>
-              <span className="block text-base font-extrabold tracking-tight text-slate-900">
+              <span className="block font-display text-base font-extrabold tracking-tight text-slate-900">
                 TerraLedger
               </span>
-              <span className="block text-[11px] font-medium text-slate-500">
+              <span className="block text-[11px] font-medium tracking-wide text-slate-500">
                 Blockchain Land Registry
               </span>
             </span>
@@ -83,10 +108,10 @@ export function Navbar({
               <Link
                 key={item.to}
                 to={item.to}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                className={`rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
                   isActive(item.to)
-                    ? "bg-emerald-50 text-emerald-800"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-emerald-950/6 text-emerald-900 ring-1 ring-emerald-800/15"
+                    : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
                 }`}
               >
                 {item.label}
@@ -95,46 +120,57 @@ export function Navbar({
           </nav>
         </div>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
           {session ? (
             <>
-              <div className="text-right">
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                  {session.user.role === "government" ? "Official Portal" : "Citizen Portal"}
-                </p>
-                <p className="text-sm font-semibold text-slate-800">{session.user.full_name}</p>
+              <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/80 py-1.5 pl-2 pr-3.5">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-800 text-xs font-bold text-white">
+                  {userInitials(session.user.full_name)}
+                </span>
+                <div className="leading-tight">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                    {session.user.role === "government" ? "Official Portal" : "Citizen Portal"}
+                  </p>
+                  <p className="max-w-36 truncate text-xs font-bold text-slate-800">
+                    {session.user.full_name}
+                  </p>
+                </div>
               </div>
               <Link
                 to="/settings"
-                className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
+                aria-label="Account Settings"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
                   isActive("/settings")
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                    : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                    ? "border-emerald-700 bg-emerald-50 text-emerald-900"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                 }`}
               >
-                Settings
+                <SettingsIcon size={15} />
+                <span>Settings</span>
               </Link>
               <button
                 type="button"
                 onClick={onLogout}
-                className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800"
               >
-                Log out
+                <LogOutIcon size={14} />
+                <span>Log out</span>
               </button>
             </>
           ) : (
             <>
               <Link
                 to="/login?mode=government"
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
               >
-                Official Portal
+                <LandmarkIcon size={15} className="text-emerald-700" />
+                <span>Official Portal</span>
               </Link>
               <Link
                 to="/login"
-                className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-900"
               >
-                Citizen Sign In
+                <span>Citizen Sign In</span>
               </Link>
             </>
           )}
@@ -145,48 +181,58 @@ export function Navbar({
           aria-label="Toggle navigation menu"
           aria-expanded={mobileOpen}
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 md:hidden"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 md:hidden"
         >
-          {mobileOpen ? "Close" : "Menu"}
+          {mobileOpen ? <CloseIcon size={18} /> : <MenuIcon size={18} />}
+          <span>{mobileOpen ? "Close" : "Menu"}</span>
         </button>
       </div>
 
       {session && (
-        <div className="hidden border-t border-slate-100 bg-slate-50/90 md:block">
+        <div className="hidden border-t border-slate-200/70 bg-slate-50/75 md:block">
           <nav
             aria-label="Portal workspace navigation"
-            className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8"
+            className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8"
           >
-            {portalLinks.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold tracking-wide transition ${
-                  isActive(item.to)
-                    ? "bg-emerald-700 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-white hover:text-slate-900"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {portalLinks.map((item) => {
+              const active =
+                item.to === "/government"
+                  ? pathname === "/government"
+                  : isActive(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold tracking-wide transition ${
+                    active
+                      ? "bg-emerald-800 text-white shadow-xs"
+                      : "text-slate-600 hover:bg-white hover:text-slate-900 hover:ring-1 hover:ring-slate-200"
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
           </nav>
         </div>
       )}
 
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 md:hidden">
+        <div className="border-t border-slate-200 bg-white px-4 py-4 shadow-lg md:hidden">
           <div className="space-y-1">
-            <p className="px-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Explore
+            <p className="px-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Platform
             </p>
             {PUBLIC_LINKS.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
-                className={`block rounded-lg px-3 py-2 text-sm font-semibold ${
-                  isActive(item.to) ? "bg-emerald-50 text-emerald-800" : "text-slate-700"
+                className={`block rounded-xl px-3 py-2.5 text-sm font-semibold ${
+                  isActive(item.to)
+                    ? "bg-emerald-50 text-emerald-900"
+                    : "text-slate-700 hover:bg-slate-50"
                 }`}
               >
                 {item.label}
@@ -196,38 +242,60 @@ export function Navbar({
 
           {session ? (
             <div className="mt-4 space-y-1 border-t border-slate-100 pt-4">
-              <p className="px-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
+              <p className="px-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                 {session.user.role === "government" ? "Official Workspace" : "Citizen Workspace"}
               </p>
-              {portalLinks.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileOpen(false)}
-                  className={`block rounded-lg px-3 py-2 text-sm font-semibold ${
-                    isActive(item.to) ? "bg-emerald-700 text-white" : "text-slate-700"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              ))}
+              {portalLinks.map((item) => {
+                const active =
+                  item.to === "/government"
+                    ? pathname === "/government"
+                    : isActive(item.to);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold ${
+                      active
+                        ? "bg-emerald-800 text-white"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+              <Link
+                to="/settings"
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold ${
+                  isActive("/settings")
+                    ? "bg-emerald-800 text-white"
+                    : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <SettingsIcon size={15} />
+                <span>Settings</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => {
                   setMobileOpen(false);
                   onLogout();
                 }}
-                className="mt-3 w-full rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 py-2.5 text-sm font-bold text-white"
               >
-                Log out ({session.user.full_name})
+                <LogOutIcon size={15} />
+                <span>Log out ({session.user.full_name})</span>
               </button>
             </div>
           ) : (
-            <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
+            <div className="mt-4 flex flex-col gap-2.5 border-t border-slate-100 pt-4">
               <Link
                 to="/login"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl bg-emerald-700 px-4 py-2.5 text-center text-sm font-bold text-white"
+                className="rounded-xl bg-emerald-800 px-4 py-2.5 text-center text-sm font-bold text-white"
               >
                 Citizen Sign In / Register
               </Link>

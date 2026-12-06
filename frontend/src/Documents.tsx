@@ -1,36 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { responseError } from "./api";
+import { apiBaseUrl, responseError } from "./api";
+import {
+  CloseIcon,
+  DownloadIcon,
+  EyeIcon,
+  FileTextIcon,
+  LockIcon,
+  RefreshIcon,
+  UploadCloudIcon,
+} from "./components/Icons";
+import { ApplicationStatusBadge } from "./components/StatusBadge";
+import { AlertBanner, CopyValueButton, EmptyState } from "./components/UI";
+import type { ApplicationStatus, DocumentType, PropertyDocument } from "./types";
 
-type DocumentType =
-  | "sale_deed"
-  | "title_deed"
-  | "encumbrance_certificate"
-  | "tax_receipt"
-  | "survey_map"
-  | "identity_document"
-  | "other";
-
-export type PropertyDocument = {
-  id: string;
-  property_id: string;
-  document_type: DocumentType;
-  original_filename: string;
-  mime_type: string;
-  size_bytes: number;
-  ipfs_cid: string;
-  encrypted_document_hash: string;
-  uploaded_at: string;
-};
+export type { PropertyDocument };
 
 type DocumentProperty = {
   id: string;
   title: string;
-  application_status: "draft" | "submitted" | "approved" | "rejected";
+  application_status: ApplicationStatus;
   documents: PropertyDocument[];
 };
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const documentTypes: { value: DocumentType; label: string }[] = [
   { value: "sale_deed", label: "Sale deed" },
   { value: "title_deed", label: "Title deed" },
@@ -46,6 +38,9 @@ function formatDocumentType(value: DocumentType): string {
 }
 
 function formatFileSize(size: number): string {
+  if (size < 1024 * 1024) {
+    return `${Math.max(1, Math.round(size / 1024))} KB`;
+  }
   return `${(size / (1024 * 1024)).toFixed(2)} MB`;
 }
 
@@ -58,8 +53,10 @@ export function CitizenDocuments({ token }: { token: string }) {
       const response = await fetch(`${apiBaseUrl}/properties`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!response.ok) throw new Error(await responseError(response, "Unable to load properties."));
-      setProperties(await response.json() as DocumentProperty[]);
+      if (!response.ok) {
+        throw new Error(await responseError(response, "Unable to load properties."));
+      }
+      setProperties((await response.json()) as DocumentProperty[]);
       setError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to load properties.");
@@ -67,39 +64,54 @@ export function CitizenDocuments({ token }: { token: string }) {
   }, [token]);
 
   useEffect(() => {
-    const onPropertiesUpdated = () => { void loadProperties(); };
+    const onPropertiesUpdated = () => {
+      void loadProperties();
+    };
     window.addEventListener("land-registry-properties-updated", onPropertiesUpdated);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadProperties();
-    return () => window.removeEventListener("land-registry-properties-updated", onPropertiesUpdated);
+    return () =>
+      window.removeEventListener("land-registry-properties-updated", onPropertiesUpdated);
   }, [loadProperties]);
 
   return (
-    <section className="mt-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Property documents</h2>
-          <p className="mt-2 text-slate-600">Upload supporting records; files are encrypted before they reach IPFS.</p>
+    <section className="mt-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2 text-xs font-medium text-emerald-950">
+          <LockIcon size={14} className="text-emerald-700" />
+          <span>All deeds are AES-256-GCM encrypted before IPFS upload and verified on download.</span>
         </div>
-        <button onClick={() => void loadProperties()} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">
-          Refresh properties
+        <button
+          type="button"
+          onClick={() => void loadProperties()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50"
+        >
+          <RefreshIcon size={14} />
+          <span>Refresh properties</span>
         </button>
       </div>
-      {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        {properties.map((property) => (
-          <CitizenPropertyDocuments
-            key={property.id}
-            property={property}
-            token={token}
-            onUploaded={loadProperties}
-            onError={setError}
-          />
-        ))}
-        {properties.length === 0 && !error && (
-          <p className="rounded-xl bg-white p-5 text-slate-600 shadow-sm">Create a property to attach documents.</p>
-        )}
-      </div>
+
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
+
+      {properties.length === 0 && !error ? (
+        <EmptyState
+          icon={<FileTextIcon size={22} />}
+          title="No properties available yet"
+          description="Create a draft property first, then upload your encrypted deeds and supporting PDFs or scans here."
+        />
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2">
+          {properties.map((property) => (
+            <CitizenPropertyDocuments
+              key={property.id}
+              property={property}
+              token={token}
+              onUploaded={loadProperties}
+              onError={setError}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -117,7 +129,8 @@ function CitizenPropertyDocuments({
 }) {
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const canUpload = property.application_status === "draft" || property.application_status === "submitted";
+  const canUpload =
+    property.application_status === "draft" || property.application_status === "submitted";
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,7 +144,9 @@ function CitizenPropertyDocuments({
         headers: { Authorization: `Bearer ${token}` },
         body: form,
       });
-      if (!response.ok) throw new Error(await responseError(response, "Document upload failed."));
+      if (!response.ok) {
+        throw new Error(await responseError(response, "Document upload failed."));
+      }
       formElement.reset();
       setSelectedFile(null);
       await onUploaded();
@@ -143,21 +158,45 @@ function CitizenPropertyDocuments({
   }
 
   return (
-    <article className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-      <h3 className="font-bold">{property.title}</h3>
+    <article className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <h3 className="text-lg font-bold text-slate-900">{property.title}</h3>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {property.documents.length} encrypted document(s) attached
+          </p>
+        </div>
+        <ApplicationStatusBadge status={property.application_status} />
+      </div>
+
       <DocumentList documents={property.documents} token={token} />
-      {canUpload && (
-        <form onSubmit={upload} className="mt-5 space-y-3 border-t border-slate-200 pt-4">
-          <p className="text-xs text-slate-500">Fields marked <span className="font-bold text-red-700">*</span> are required.</p>
-          <label className="block text-sm font-semibold">
-            Document type <span className="text-red-700">*</span>
-            <select name="document_type" required className="mt-1.5 w-full rounded-lg border border-slate-300 p-2.5">
-              {documentTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+
+      {canUpload ? (
+        <form onSubmit={upload} className="mt-5 space-y-4 border-t border-slate-100 pt-5">
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-bold text-slate-900">Upload supporting document</h4>
+            <span className="text-[11px] text-slate-500">
+              <span className="font-bold text-rose-600">*</span> Required
+            </span>
+          </div>
+          <label className="block text-sm font-semibold text-slate-800">
+            Document type <span className="text-rose-600">*</span>
+            <select
+              name="document_type"
+              required
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm transition focus:border-emerald-600 focus:outline-none"
+            >
+              {documentTypes.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
             </select>
           </label>
-          <label className="block text-sm font-semibold">
-            Supporting document <span className="text-red-700">*</span>
-            <span className="mt-1.5 flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 transition hover:border-emerald-500 hover:bg-emerald-50 focus-within:ring-2 focus-within:ring-emerald-600">
+
+          <label className="block text-sm font-semibold text-slate-800">
+            Supporting file <span className="text-rose-600">*</span>
+            <span className="mt-1.5 flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 p-4 transition hover:border-emerald-500 hover:bg-emerald-50/50 focus-within:ring-2 focus-within:ring-emerald-600">
               <input
                 name="uploaded_file"
                 type="file"
@@ -166,93 +205,182 @@ function CitizenPropertyDocuments({
                 className="sr-only"
                 onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
               />
-              <span className="shrink-0 rounded-lg bg-white px-3 py-2 text-sm font-bold text-emerald-800 shadow-sm">
-                Choose file
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-emerald-700 shadow-2xs ring-1 ring-slate-200">
+                <UploadCloudIcon size={18} />
               </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-slate-800">
-                  {selectedFile ? selectedFile.name : "No file selected"}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold text-slate-800">
+                  {selectedFile ? selectedFile.name : "Choose PDF, JPEG, or PNG"}
                 </span>
                 <span className="mt-0.5 block text-xs font-normal text-slate-500">
                   {selectedFile
-                    ? `${formatFileSize(selectedFile.size)} selected`
-                    : "Click here to browse your files"}
+                    ? `${formatFileSize(selectedFile.size)} selected · ready to encrypt`
+                    : "Click to browse your device (max 10 MB)"}
                 </span>
               </span>
             </span>
-            <span className="mt-2 block text-xs font-normal text-slate-500">
-              PDF, JPEG, or PNG - maximum 10 MB
-            </span>
           </label>
-          <button disabled={uploading} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-60">
-            {uploading ? "Encrypting and uploading..." : "Upload document"}
+
+          <button
+            type="submit"
+            disabled={uploading}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-900 disabled:opacity-60"
+          >
+            <LockIcon size={14} />
+            <span>{uploading ? "Encrypting & uploading..." : "Encrypt & upload to IPFS"}</span>
           </button>
         </form>
+      ) : (
+        <p className="mt-5 rounded-xl border border-slate-200/70 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
+          Document uploads are locked because this application has received a final decision.
+        </p>
       )}
     </article>
   );
 }
 
-export function DocumentList({ documents, token }: { documents: PropertyDocument[]; token: string }) {
-  const [preview, setPreview] = useState<{ url: string; mimeType: string; filename: string } | null>(null);
+export function DocumentList({
+  documents,
+  token,
+}: {
+  documents: PropertyDocument[];
+  token: string;
+}) {
+  const [preview, setPreview] = useState<{
+    url: string;
+    mimeType: string;
+    filename: string;
+  } | null>(null);
+  const [loadingId, setLoadingId] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview.url);
-  }, [preview]);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview.url);
+    },
+    [preview],
+  );
 
   async function viewDocument(document: PropertyDocument) {
     setError("");
+    setLoadingId(document.id);
     try {
       const response = await fetch(`${apiBaseUrl}/documents/${document.id}/content`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!response.ok) throw new Error(await responseError(response, "Unable to retrieve document."));
+      if (!response.ok) {
+        throw new Error(await responseError(response, "Unable to retrieve document."));
+      }
       const url = URL.createObjectURL(await response.blob());
-      setPreview({ url, mimeType: document.mime_type, filename: document.original_filename });
+      setPreview({
+        url,
+        mimeType: document.mime_type,
+        filename: document.original_filename,
+      });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to retrieve document.");
+    } finally {
+      setLoadingId("");
     }
   }
 
   return (
     <div className="mt-4">
       {documents.length === 0 ? (
-        <p className="text-sm text-slate-600">No documents uploaded.</p>
+        <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-500">
+          No supporting documents uploaded yet.
+        </p>
       ) : (
         <ul className="space-y-3">
           {documents.map((document) => (
-            <li key={document.id} className="rounded-lg bg-slate-50 p-3 text-sm">
-              <p className="font-semibold">{document.original_filename}</p>
-              <p className="mt-1 text-slate-600">
-                {formatDocumentType(document.document_type)} · {formatFileSize(document.size_bytes)}
-              </p>
-              <p className="mt-1 break-all font-mono text-xs text-slate-500">
-                Encrypted SHA-256: {document.encrypted_document_hash}
-              </p>
-              <button onClick={() => void viewDocument(document)} className="mt-2 font-semibold text-emerald-800 underline">
-                Verify, decrypt and view
-              </button>
+            <li
+              key={document.id}
+              className="rounded-xl border border-slate-200/75 bg-slate-50/75 p-3.5 text-sm transition hover:border-slate-300"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-emerald-700 ring-1 ring-slate-200">
+                    <FileTextIcon size={15} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-slate-900">{document.original_filename}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {formatDocumentType(document.document_type)} · {formatFileSize(document.size_bytes)}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={loadingId === document.id}
+                  onClick={() => void viewDocument(document)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-700/30 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-800 hover:text-white disabled:opacity-60"
+                >
+                  <EyeIcon size={13} />
+                  <span>{loadingId === document.id ? "Decrypting..." : "Verify & view"}</span>
+                </button>
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200/70">
+                <p className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-600">
+                  SHA-256: {document.encrypted_document_hash}
+                </p>
+                <CopyValueButton value={document.encrypted_document_hash} label="Hash" />
+              </div>
             </li>
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {error && (
+        <div className="mt-3">
+          <AlertBanner tone="error">{error}</AlertBanner>
+        </div>
+      )}
       {preview && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-label={preview.filename}>
-          <section className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-xl bg-white p-4">
-            <div className="mb-3 flex items-center justify-between gap-4">
-              <h3 className="truncate font-bold">{preview.filename}</h3>
-              <div className="flex shrink-0 gap-3">
-                <a href={preview.url} download={preview.filename} className="font-semibold text-emerald-800 underline">Download</a>
-                <button onClick={() => setPreview(null)} className="font-semibold text-slate-700 underline">Close</button>
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/75 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={preview.filename}
+        >
+          <section className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <FileTextIcon size={18} className="text-emerald-700" />
+                <h3 className="truncate text-sm font-bold text-slate-900">{preview.filename}</h3>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href={preview.url}
+                  download={preview.filename}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-900"
+                >
+                  <DownloadIcon size={13} />
+                  <span>Download</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreview(null)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <CloseIcon size={14} />
+                  <span>Close</span>
+                </button>
               </div>
             </div>
-            {preview.mimeType === "application/pdf" ? (
-              <iframe title={preview.filename} src={preview.url} className="min-h-[65vh] w-full" />
-            ) : (
-              <img src={preview.url} alt={preview.filename} className="max-h-[75vh] max-w-full self-center object-contain" />
-            )}
+            <div className="flex-1 overflow-auto bg-slate-100 p-4">
+              {preview.mimeType === "application/pdf" ? (
+                <iframe
+                  title={preview.filename}
+                  src={preview.url}
+                  className="min-h-[68vh] w-full rounded-xl bg-white"
+                />
+              ) : (
+                <img
+                  src={preview.url}
+                  alt={preview.filename}
+                  className="mx-auto max-h-[75vh] max-w-full rounded-xl object-contain shadow-sm"
+                />
+              )}
+            </div>
           </section>
         </div>
       )}
